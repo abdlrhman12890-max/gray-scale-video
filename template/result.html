@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Result</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            min-height: 100vh;
+            background: #0f0f0f;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        .card {
+            background: #1a1a1a;
+            border: 1px solid #2a2a2a;
+            border-radius: 20px;
+            padding: 40px;
+            width: 560px;
+            text-align: center;
+            box-shadow: 0 0 60px rgba(0,0,0,0.5);
+        }
+
+        h2 {
+            color: #fff;
+            font-size: 22px;
+            margin-bottom: 6px;
+        }
+
+        .subtitle {
+            color: #555;
+            font-size: 13px;
+            margin-bottom: 28px;
+        }
+
+        video {
+            width: 100%;
+            border-radius: 12px;
+            background: #000;
+            margin-bottom: 28px;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 12px 32px;
+            background: #fff;
+            color: #000;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background 0.2s;
+        }
+
+        .btn:hover { background: #ddd; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>✅ Video Processed!</h2>
+        <p class="subtitle">Your grayscale video is ready</p>
+
+        <video controls>
+            <source src="{{ video_url }}" type="video/mp4">
+        </video>
+
+        <a href="/" class="btn">🔄 Convert Another Video</a>
+    </div>
+</body>
+</html>
