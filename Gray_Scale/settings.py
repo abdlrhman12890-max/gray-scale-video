@@ -38,8 +38,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'cloudinary_storage',  # ✅ أضفها قبل staticfiles
-    'django.contrib.staticfiles',
+    'cloudinary_storage',
     'cloudinary',
 ]
 
