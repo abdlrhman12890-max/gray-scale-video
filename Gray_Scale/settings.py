@@ -32,9 +32,14 @@ if not SECRET_KEY:
     )
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = False
+# Off by default so the local one-click start keeps working exactly as before.
+DEBUG = os.environ.get('DEBUG', '0') == '1'
 
-ALLOWED_HOSTS = ['*']
+# Hosts come from the environment; the default keeps local use unchanged.
+# Render adds RENDER_EXTERNAL_HOSTNAME for the live hostname.
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get('ALLOWED_HOSTS', '*').split(',') if h.strip()]
+if os.environ.get('RENDER_EXTERNAL_HOSTNAME'):
+    ALLOWED_HOSTS.append(os.environ['RENDER_EXTERNAL_HOSTNAME'])
 
 
 # Application definition
@@ -131,7 +136,10 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR,'media')
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
-CSRF_TRUSTED_ORIGINS = ['https://web-production-f0e77.up.railway.app']
+CSRF_TRUSTED_ORIGINS = [
+    'https://web-production-f0e77.up.railway.app',
+    'https://*.onrender.com',
+]
 
 # Cloudinary config
 CLOUDINARY_STORAGE = {
