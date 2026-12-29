@@ -1,9 +1,55 @@
 import os
-import cloudinary.uploader
+import secrets
+import time
+import uuid
+
+from django.conf import settings
+from django.http import FileResponse, HttpResponse
 from django.shortcuts import render
+from django.urls import reverse
+
 from .forms import VideoForm
 from .utils import convert_to_gray
-from django.conf import settings
+
+# A converted video that nobody downloads is removed after this long.
+RESULT_TTL_SECONDS = 60 * 60
+DOWNLOAD_CHUNK = 64 * 1024
+
+
+def results_dir():
+    path = os.path.join(settings.MEDIA_ROOT, 'results')
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def remove_old_results():
+    """Delete converted files older than an hour. Runs on every new conversion."""
+    cutoff = time.time() - RESULT_TTL_SECONDS
+    folder = results_dir()
+    for name in os.listdir(folder):
+        path = os.path.join(folder, name)
+        try:
+            if os.path.isfile(path) and os.path.getmtime(path) < cutoff:
+                os.remove(path)
+        except OSError:
+            pass
+
+
+def stream_and_delete(path):
+    """Send the file in chunks, then delete it once the response is finished."""
+    try:
+        with open(path, 'rb') as stored:
+            while True:
+                chunk = stored.read(DOWNLOAD_CHUNK)
+                if not chunk:
+                    break
+                yield chunk
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
 
 def upload_video(request):
     if request.method == 'POST':
@@ -12,27 +58,61 @@ def upload_video(request):
             video = request.FILES['video']
 
             os.makedirs(settings.MEDIA_ROOT, exist_ok=True)
-            input_path = os.path.join(settings.MEDIA_ROOT, video.name)
-
-            with open(input_path, 'wb+') as f:
-                for chunk in video.chunks():
-                    f.write(chunk)
-
-            temp_output = convert_to_gray(input_path)
-
-            result = cloudinary.uploader.upload(
-                temp_output,
-                resource_type='video',
-                folder='grayscale_videos'
+            suffix = os.path.splitext(video.name)[1].lower()
+            suffix = ''.join(c for c in suffix if c.isalnum() or c == '.')[:10]
+            input_path = os.path.join(
+                settings.MEDIA_ROOT, 'upload-' + uuid.uuid4().hex + suffix
             )
 
-            os.remove(input_path)
-            os.remove(temp_output)
+            with open(input_path, 'wb+') as target:
+                for chunk in video.chunks():
+                    target.write(chunk)
+
+            try:
+                converted_path = convert_to_gray(input_path)
+            finally:
+                try:
+                    os.remove(input_path)
+                except OSError:
+                    pass
+
+            remove_old_results()
+
+            # Random, unguessable name: the download link is the only way in.
+            token = secrets.token_urlsafe(24)
+            stored_path = os.path.join(results_dir(), token + '.mp4')
+            os.replace(converted_path, stored_path)
 
             return render(request, 'result.html', {
-                'video_url': result['secure_url']
+                'download_url': reverse('download', args=[token]),
             })
     else:
         form = VideoForm()
 
     return render(request, 'upload.html', {'form': form})
+
+
+def download_result(request, token):
+    """Send the converted file once, then remove it from the server."""
+    name = os.path.basename(token)
+    path = os.path.join(results_dir(), name + '.mp4') if name else ''
+
+    if not path or not os.path.isfile(path):
+        return HttpResponse(
+            '<!DOCTYPE html><html><head><meta charset="utf-8">'
+            '<title>File not available</title></head>'
+            '<body style="font-family:sans-serif;background:#0f0f0f;color:#dddddd;'
+            'text-align:center;padding:80px">'
+            '<h2>This file is no longer available</h2>'
+            '<p>It was already downloaded, or it expired an hour after it was converted.</p>'
+            '<p><a style="color:#99ccff" href="/">Convert another video</a></p>'
+            '</body></html>',
+            status=410,
+        )
+
+    return FileResponse(
+        stream_and_delete(path),
+        as_attachment=True,
+        filename='grayscale-' + name[:8] + '.mp4',
+        content_type='video/mp4',
+    )
