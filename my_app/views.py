@@ -1,5 +1,6 @@
 import os
 import secrets
+import shutil
 import time
 import uuid
 
@@ -81,7 +82,7 @@ def upload_video(request):
             # Random, unguessable name: the download link is the only way in.
             token = secrets.token_urlsafe(24)
             stored_path = os.path.join(results_dir(), token + '.mp4')
-            os.replace(converted_path, stored_path)
+            shutil.move(converted_path, stored_path)
 
             return render(request, 'result.html', {
                 'download_url': reverse('download', args=[token]),
