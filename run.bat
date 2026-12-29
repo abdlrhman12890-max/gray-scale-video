@@ -23,6 +23,18 @@ if errorlevel 1 (
     if errorlevel 1 goto pipfail
 )
 
+if "%DJANGO_SECRET_KEY%"=="" (
+    pushd "venv\Scripts"
+    for /f "delims=" %%K in ('python.exe -c "import secrets;print(secrets.token_urlsafe(50))"') do set "DJANGO_SECRET_KEY=%%K"
+    popd
+    echo No DJANGO_SECRET_KEY set: generated one for this run only.
+)
+if "%DJANGO_SECRET_KEY%"=="" (
+    echo Could not generate DJANGO_SECRET_KEY. Set it yourself and run this file again.
+    pause
+    exit /b 1
+)
+
 echo Preparing the database...
 "%VPY%" manage.py migrate --noinput
 
