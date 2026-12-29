@@ -9,7 +9,7 @@ The conversion is real: every frame is read with OpenCV, converted to grayscale,
 | Path | What it is |
 | --- | --- |
 | `manage.py` | Django's command line entry point |
-| `Gray_Scale/settings.py` | settings: apps, SQLite, `media/` folder, Whitenoise for static files, Cloudinary credentials, `ALLOWED_HOSTS = ['*']` |
+| `Gray_Scale/settings.py` | settings: apps, SQLite, `media/` folder, Whitenoise for static files, Cloudinary credentials, `ALLOWED_HOSTS = ['*']`, `SECRET_KEY` read from the `DJANGO_SECRET_KEY` environment variable |
 | `Gray_Scale/urls.py` | root URL map, plus serving `media/` while `DEBUG` is on |
 | `my_app/views.py` | `upload_video`: saves the uploaded file, converts it, uploads the result to Cloudinary, renders `result.html` |
 | `my_app/utils.py` | `convert_to_gray`: the OpenCV loop and the MP4 writer |
@@ -25,6 +25,26 @@ The conversion is real: every frame is read with OpenCV, converted to grayscale,
 - Python 3.10 or newer.
 - Internet on the first run, to install the packages.
 - No system ffmpeg: `imageio-ffmpeg` ships its own.
+
+## Set the secret key first
+
+`SECRET_KEY` is read from the environment and there is no fallback, so the app will not start until `DJANGO_SECRET_KEY` is set.
+
+Linux or macOS:
+
+```bash
+export DJANGO_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(50))')"
+```
+
+Windows (cmd, keeps it for this user after a new terminal is opened):
+
+```bat
+setx DJANGO_SECRET_KEY "put-a-long-random-string-here"
+```
+
+On a host such as Railway or Heroku, add `DJANGO_SECRET_KEY` as an environment variable (config var) with a long random value.
+
+`run.bat` and `run.sh` do not set it themselves, so set it once as above before starting the app.
 
 ## Run it on Windows
 
@@ -62,6 +82,6 @@ Everything before that step works without any account: the page loads, the file 
 
 ## Notes and limits
 
-- `DEBUG = False` and a secret key in the repo: fine for a personal project, not for anything public without changes.
+- `DEBUG = False` and `SECRET_KEY` taken from `DJANGO_SECRET_KEY`: no secret is stored in the repo. The app refuses to start if that variable is missing.
 - Uploaded files are written to `media/` and deleted after conversion.
 - `INSTALLED_APPS` used to list `django.contrib.staticfiles` twice, which makes Django refuse to start (`Application labels aren't unique, duplicates: staticfiles`). That duplicate is removed, and the project now starts.
