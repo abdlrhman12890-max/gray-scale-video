@@ -22,6 +22,12 @@ if ! venv/bin/python -c "import django, cv2, imageio, cloudinary" >/dev/null 2>&
         echo "Could not install the requirements. Check the internet connection and run this again."; exit 1; }
 fi
 
+if [ -z "${DJANGO_SECRET_KEY:-}" ]; then
+    DJANGO_SECRET_KEY="$("$PY" -c 'import secrets; print(secrets.token_urlsafe(50))')"
+    export DJANGO_SECRET_KEY
+    echo "No DJANGO_SECRET_KEY set: generated one for this run only (nothing saved to disk)."
+fi
+
 echo "Preparing the database..."
 venv/bin/python manage.py migrate --noinput || exit 1
 
