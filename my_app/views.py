@@ -111,9 +111,15 @@ def download_result(request, token):
             status=410,
         )
 
-    return FileResponse(
+    response = FileResponse(
         stream_and_delete(path),
         as_attachment=True,
         filename='grayscale-' + name[:8] + '.mp4',
         content_type='video/mp4',
     )
+    # FileResponse only fills in the download headers when it gets a real file
+    # object, and here it gets the generator that deletes the file afterwards.
+    response['Content-Disposition'] = (
+        'attachment; filename="grayscale-' + name[:8] + '.mp4"'
+    )
+    return response
