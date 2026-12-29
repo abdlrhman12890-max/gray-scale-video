@@ -10,8 +10,8 @@ The conversion is real: every frame is read with OpenCV, converted to grayscale,
 | --- | --- |
 | `manage.py` | Django's command line entry point |
 | `Gray_Scale/settings.py` | settings: apps, SQLite, `media/` folder, Whitenoise for static files, Cloudinary credentials, `ALLOWED_HOSTS = ['*']`, `SECRET_KEY` read from the `DJANGO_SECRET_KEY` environment variable |
-| `Gray_Scale/urls.py` | root URL map, plus serving `media/` while `DEBUG` is on |
-| `my_app/views.py` | `upload_video`: saves the uploaded file, converts it, uploads the result to Cloudinary, renders `result.html` |
+| `Gray_Scale/urls.py` | root URL map, the download route, plus serving `media/` while `DEBUG` is on |
+| `my_app/views.py` | `upload_video`: saves the uploaded file, converts it, stores the result under a random name and renders `result.html`; `download_result`: sends the file once and deletes it |
 | `my_app/utils.py` | `convert_to_gray`: the OpenCV loop and the MP4 writer |
 | `my_app/forms.py` | one field, `video` |
 | `template/upload.html` | the upload page (drag and drop zone, dark theme) |
@@ -74,14 +74,21 @@ python manage.py runserver --insecure
 
 `--insecure` matters: `DEBUG` is `False` in `settings.py`, and with `DEBUG = False` the development server refuses to serve static and media files unless `--insecure` is passed. The run files pass it for you.
 
-## The one thing that needs your account
+## Where the converted video goes
 
-The view does not keep the converted video on the server: it uploads it to **Cloudinary** and shows the returned link. `Gray_Scale/settings.py` still holds the placeholder credentials (`your_cloud_name`, `your_api_key`, `your_api_secret`), so a real upload stops with `ValueError: Must supply api_key`. To make the last step work, put your own Cloudinary cloud name, API key and API secret in that dictionary.
+The result stays on the server, not on a third-party account, so no Cloudinary keys are needed:
 
-Everything before that step works without any account: the page loads, the file uploads, and the grayscale conversion itself runs.
+1. The converted file is saved in `media/results/` under a random name that cannot be guessed.
+2. The result page shows a download button for that file.
+3. The file is deleted as soon as it has been downloaded. Asking for the same link again shows "This file is no longer available" instead of an error.
+4. If nobody downloads it, it is removed an hour later. Every new conversion sweeps out anything older than an hour, so nothing piles up.
+
+The Cloudinary package is still installed and `settings.py` still holds its placeholder credentials, but nothing in the upload flow uses it any more.
 
 ## Notes and limits
 
 - `DEBUG = False` and `SECRET_KEY` taken from `DJANGO_SECRET_KEY`: no secret is stored in the repo. The app refuses to start if that variable is missing.
-- Uploaded files are written to `media/` and deleted after conversion.
+- Uploaded files are written to `media/` and deleted right after conversion.
+- `media/results/` holds a converted file until it is downloaded or an hour passes, then it is deleted.
+- On a free Render instance the disk is temporary: a restart or wake-up from sleep wipes `media/`, so a download link made before that stops working.
 - `INSTALLED_APPS` used to list `django.contrib.staticfiles` twice, which makes Django refuse to start (`Application labels aren't unique, duplicates: staticfiles`). That duplicate is removed, and the project now starts.
