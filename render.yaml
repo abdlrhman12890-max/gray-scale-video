@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: gray-scale-video
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate --noinput
+    startCommand: gunicorn Gray_Scale.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --timeout 300
+    autoDeploy: false
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.4
+      - key: DEBUG
+        value: "0"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: WEB_CONCURRENCY
+        value: "1"
