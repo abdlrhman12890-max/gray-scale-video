@@ -13,6 +13,8 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 from pathlib import Path
 import os
 
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -21,7 +23,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-pa@9h2yvyh34uxgp$f2qi09g((2b%@*2+^^2vw*)#c(wn6c(e!'
+# Read from the environment. There is deliberately no hardcoded fallback:
+# the app refuses to start until DJANGO_SECRET_KEY is set.
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
+if not SECRET_KEY:
+    raise ImproperlyConfigured(
+        'DJANGO_SECRET_KEY environment variable is not set.'
+    )
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = False
