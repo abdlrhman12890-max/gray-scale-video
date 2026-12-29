@@ -44,7 +44,7 @@ setx DJANGO_SECRET_KEY "put-a-long-random-string-here"
 
 On a host such as Railway or Heroku, add `DJANGO_SECRET_KEY` as an environment variable (config var) with a long random value.
 
-`run.bat` and `run.sh` do not set it themselves, so set it once as above before starting the app.
+`run.bat` and `run.sh` generate a random key for that run when `DJANGO_SECRET_KEY` is missing, so the one-click start works untouched; the generated key lives only in that session and is never written to a file in the repo. Set the variable yourself for a real deployment.
 
 ## Run it on Windows
 
