@@ -10,11 +10,43 @@ from django.shortcuts import render
 from django.urls import reverse
 
 from .forms import VideoForm
-from .utils import convert_to_gray
+from .utils import (
+    MAX_CONVERT_SECONDS,
+    conversion_estimate,
+    convert_to_gray,
+    longest_supported_seconds,
+)
 
 # A converted video that nobody downloads is removed after this long.
 RESULT_TTL_SECONDS = 60 * 60
 DOWNLOAD_CHUNK = 64 * 1024
+
+
+def human_duration(seconds):
+    seconds = int(round(seconds))
+    if seconds < 90:
+        return f'{seconds} seconds'
+    minutes, rest = divmod(seconds, 60)
+    if rest < 10:
+        return '1 minute' if minutes == 1 else f'{minutes} minutes'
+    unit = 'minute' if minutes == 1 else 'minutes'
+    return f'{minutes} {unit} {rest} seconds'
+
+
+def too_long_message(estimate):
+    """Say what the limit is in the uploader's own terms."""
+    at_this_size = longest_supported_seconds(
+        estimate['width'], estimate['height'], estimate['fps']
+    )
+    return (
+        f"That video is {human_duration(estimate['seconds'])} long at "
+        f"{estimate['width']}\u00d7{estimate['height']}, which would take about "
+        f"{human_duration(estimate['convert_seconds'])} to convert. The free "
+        f"server can only convert for about {human_duration(MAX_CONVERT_SECONDS)} "
+        f"at a time, which is roughly {human_duration(at_this_size)} of video at "
+        f"this size. Trim it to that length, or export it at a lower resolution, "
+        f"then upload it again."
+    )
 
 
 def results_dir():
@@ -70,6 +102,15 @@ def upload_video(request):
                     target.write(chunk)
 
             try:
+                # Check the length before converting: an over-long clip would
+                # only die on the server's request timeout minutes later.
+                estimate = conversion_estimate(input_path)
+                if estimate and estimate['convert_seconds'] > MAX_CONVERT_SECONDS:
+                    return render(request, 'upload.html', {
+                        'form': form,
+                        'error': too_long_message(estimate),
+                    })
+
                 converted_path = convert_to_gray(input_path)
             finally:
                 try:

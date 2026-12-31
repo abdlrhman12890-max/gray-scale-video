@@ -7,6 +7,54 @@ import imageio.v2 as imageio
 DEFAULT_FPS = 30.0
 OUTPUT_CODEC = 'libx264'
 
+# The free instance converts roughly this many pixels per second. Measured on
+# the live app: 6s of 720p took 31s, 12s of 720p took 68s.
+PIXELS_PER_SECOND = 5_000_000
+# Longest conversion the app will start, in seconds of conversion work. Kept
+# well under gunicorn's 300s timeout so the request never just dies.
+MAX_CONVERT_SECONDS = 120
+
+
+def conversion_estimate(input_path):
+    """Estimate the conversion cost of a video without decoding it.
+
+    Returns a dict with the video's size, length and estimated conversion
+    time, or None when the file cannot be read as a video.
+    """
+    cap = cv2.VideoCapture(input_path)
+    if not cap.isOpened():
+        cap.release()
+        return None
+
+    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
+    height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    frames = cap.get(cv2.CAP_PROP_FRAME_COUNT)
+    cap.release()
+
+    if not fps or fps != fps or fps <= 0:  # 0, NaN or negative
+        fps = DEFAULT_FPS
+    if not frames or frames != frames or frames <= 0:
+        return None
+    if width <= 0 or height <= 0:
+        return None
+
+    return {
+        'width': width,
+        'height': height,
+        'fps': fps,
+        'seconds': frames / fps,
+        'convert_seconds': width * height * frames / PIXELS_PER_SECOND,
+    }
+
+
+def longest_supported_seconds(width, height, fps):
+    """How many seconds of video this size can be converted in the time allowed."""
+    per_second = width * height * fps
+    if per_second <= 0:
+        return 0.0
+    return MAX_CONVERT_SECONDS * PIXELS_PER_SECOND / per_second
+
 
 def convert_to_gray(input_path):
     """Turn a video grayscale, writing frames out as they are decoded.
