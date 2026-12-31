@@ -40,6 +40,18 @@
             margin-bottom: 32px;
         }
 
+        .error {
+            background: #2a1414;
+            border: 1px solid #4a2020;
+            border-radius: 12px;
+            padding: 14px 16px;
+            color: #ff9b9b;
+            font-size: 13px;
+            line-height: 1.65;
+            text-align: left;
+            margin-bottom: 22px;
+        }
+
         .drop-zone {
             border: 2px dashed #333;
             border-radius: 14px;
@@ -95,6 +107,10 @@
         <div class="icon">🎬</div>
         <h1>Gray Scale Converter</h1>
         <p>Upload your video and convert it to grayscale instantly</p>
+
+        {% if error %}
+        <div class="error">{{ error }}</div>
+        {% endif %}
 
         <form method="POST" enctype="multipart/form-data">
             {% csrf_token %}
